@@ -1,0 +1,33 @@
+name: CI
+
+# Run on every push to GitHub
+on: [push]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      # 1. Get the code from the repo
+      - uses: actions/checkout@v4
+
+      # 2. Build the Docker image from the Dockerfile
+      - name: Build image
+        run: docker build -t fraud-api .
+
+      # 3. Start the container in the background
+      - name: Run container
+        run: docker run -d -p 8000:8000 --name fraud-api fraud-api
+
+      # 4. Wait for the API to answer on /health (up to 60 seconds)
+      - name: Health check
+        run: |
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://localhost:8000/health; then
+              echo " -> API is healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "API never became healthy"
+          docker logs fraud-api
+          exit 1
