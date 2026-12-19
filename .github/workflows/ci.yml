@@ -31,3 +31,15 @@ jobs:
           echo "API never became healthy"
           docker logs fraud-api
           exit 1
+
+      # 5. Score two known payments: the fraud one must score high, the normal one low
+      - name: Score check
+        run: |
+          fraud=$(curl --fail --silent -X POST http://localhost:8000/score \
+            -H "Content-Type: application/json" -d @tests/test_payment_fraud.json)
+          normal=$(curl --fail --silent -X POST http://localhost:8000/score \
+            -H "Content-Type: application/json" -d @tests/test_payment_normal.json)
+          echo "fraud payment:  $fraud"
+          echo "normal payment: $normal"
+          echo "$fraud"  | python3 -c "import json,sys; assert json.load(sys.stdin)['fraud_score'] > 0.5"
+          echo "$normal" | python3 -c "import json,sys; assert json.load(sys.stdin)['fraud_score'] < 0.5"
